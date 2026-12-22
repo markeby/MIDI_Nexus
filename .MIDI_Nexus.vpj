@@ -53,7 +53,7 @@
             Name="Headers"
             Filters="*.h"
             GUID="{78677874-AE1B-4DBA-8D22-F7304D349B31}">
-            <F N="ZynthLib/src/MIDI_nexus.h"/>
+            <F N="src/MIDI_nexus.h"/>
         </Folder>
     </Files>
     <List Name="RTE">
