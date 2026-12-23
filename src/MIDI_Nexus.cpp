@@ -3,6 +3,10 @@
 // Descrption: MIDI interfaces
 // Creator:    markeby
 // Date:       12/07/2026
+//
+// The message type helpers and Parse () are adapted from the Arduino MIDI
+// Library, Copyright (c) 2016 Francois Best, MIT License.
+// See THIRD-PARTY-NOTICES.txt.
 //#######################################################################
 #include <Arduino.h>
 #include <Debug.h>

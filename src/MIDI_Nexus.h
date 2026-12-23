@@ -38,6 +38,8 @@ enum MIDI_E : uint32_t                       // enumeration of MIDI device index
 /**
  * @enum MIDI_TYPE_E
  * @brief MIDI commands for parsing.
+ * @details Adapted from the Arduino MIDI Library, Copyright (c) 2016
+ *          Francois Best, MIT License.  See THIRD-PARTY-NOTICES.txt.
  */
 enum MIDI_TYPE_E : uint8_t                      // Enumeration of MIDI types
     {
