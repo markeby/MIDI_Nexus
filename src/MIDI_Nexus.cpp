@@ -8,7 +8,7 @@
 #include <Debug.h>
 
 #include "UsbMidiHost.hpp"
-#include "MIDI_.h"
+#include "MIDI_Nexus.h"
 
 static UsbMidiHost usbMidi;
 
