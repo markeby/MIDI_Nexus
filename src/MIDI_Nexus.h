@@ -96,17 +96,17 @@ private:
     struct MDEV
         {
         Stream*     DevStream = nullptr;            ///< Pointer supplied assigned for the backend streaming device
-        MidiCb      Callback;                       ///< Function pointer for user callback on read MIDI for parsing
+        MidiCb      Callback = nullptr;             ///< Function pointer for user callback on read MIDI for parsing
         ErrCb       ErrorCallback = nullptr;        ///< Pointer for user callback function. No callback when not set.
-        void*       Context;                        ///< Optionall pointer for user supplied class or structure context
-        uint8_t*    Buffer;                         ///< Data buffer for read data.  Each input MIDI command overrites buffer
+        void*       Context = nullptr;              ///< Optionall pointer for user supplied class or structure context
+        uint8_t*    Buffer = nullptr;               ///< Data buffer for read data.  Each input MIDI command overrites buffer
         };
 
-    bool            _ConnectedUSB;                  ///< Flag for USB device online.
+    bool            _ConnectedUSB = false;          ///< Flag for USB device online.
     uint32_t        _LastReadUSB;                   ///< index of the last USB read device.
-    int8_t          _PendingMessageIndex;           ///< Internal position of data placement.
+    unsigned        _PendingMessageIndex;           ///< Internal position of data placement.
     unsigned        _PendingMessageExpectedLength;  ///< Expected number of bytes for data placement.
-    MDEV            _MidiDevices[MAX_USB_MIDI + 2]; ///< Device data table
+    MDEV            _MidiDevices[MAX_MIDI_DEVS + 1]; ///< Device data table.  The extra last entry discards input from unsupported USB ports
     int8_t          _LastError;                     ///< error code of last operation
 
     /**
