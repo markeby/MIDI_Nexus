@@ -43,8 +43,6 @@ static inline const bool isChannelMessage (MIDI_TYPE_E in)
         mdev.Buffer = new uint8_t(buffer_size);         // allocate buffer space even for unused ports
         }
 
-    Serial1.begin     (31250, SERIAL_8N1, ZRXD1, ZTXD1);    // Start serial ports
-    Serial2.begin     (31250, SERIAL_8N1, ZRXD2, ZTXD2);
     usbMidi.OnEvent   (usbEventCB, (void*)this);            // Setup USB connect status routine
     usbMidi.Begin     (buffer_size * 2);                    // Start USB subsystem
     usbMidi.TagCables (true);                               // Enable USB port tagging
@@ -75,6 +73,23 @@ String& MIDI_NEXUS_C::DebugDump (const uint8_t* data, unsigned size, bool ascii)
         str +=  "\n\t\t" + cstr;
     str += "\n";
     return (str);
+    }
+
+//####################################################################################################
+void MIDI_NEXUS_C::BeginSerial (int which, int8_t rxpin, int8_t txpin, unsigned long baud)
+    {
+    switch ( which )
+        {
+        case 0:
+            Serial1.begin (baud, SERIAL_8N1, rxpin, txpin);    // Start serial port
+            break;
+        case 1:
+            Serial2.begin (baud, SERIAL_8N1, rxpin, txpin);    // Start serial port
+            break;
+        default:
+            return;
+            break;
+        }
     }
 
 //####################################################################################################

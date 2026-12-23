@@ -12,8 +12,6 @@
  */
 #pragma once
 
-#include "Const.h"
-
 #define MAX_USB_MIDI    8                   // Maximum number of USB devices
 #define MAX_MIDI_DEVS   (MAX_USB_MIDI + 2)  // Maximum number of MIDI devices total
 #define MAX_SYS_EX      256                 // Maximum size for SysEx message
@@ -136,6 +134,15 @@ public:
      *         overritten on next call.
      */
     String& DebugDump (const uint8_t* data, unsigned size, bool ascii = false);
+
+    /**
+     * @brief I/O pin assignments for the 2 serial port options.
+     * @param [in] Index for port number (0 or 1 only).
+     * @param [in] transimit GPIO pin.
+     * @param [in] Receive GPIO pin.
+     * @param [in] Baud rate if not the MIDI default.
+     */
+    void BeginSerial (int which, int8_t rxpin, int8_t txpin, unsigned long baud = 31250);
 
     /**
      * @brief User assingment of MIDI I/O device.
