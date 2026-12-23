@@ -9,7 +9,6 @@
 // See THIRD-PARTY-NOTICES.txt.
 //#######################################################################
 #include <Arduino.h>
-#include <Debug.h>
 
 #include "UsbMidiHost.hpp"
 #include "MIDI_Nexus.h"

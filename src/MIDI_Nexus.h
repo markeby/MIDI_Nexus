@@ -5,12 +5,14 @@
 // Date:       12/07/2026
 //#######################################################################
 /**
- * @file MidiNexus.h
+ * @file MIDI_Nexus.h
  * @brief Routes MIDI signals through multiple hardware channels
  * @author Markeby
  * @date 2026-12-10
  */
 #pragma once
+
+#include <Arduino.h>
 
 #define MAX_USB_MIDI    8                   // Maximum number of USB devices
 #define MAX_MIDI_DEVS   (MAX_USB_MIDI + 2)  // Maximum number of MIDI devices total
@@ -22,8 +24,8 @@
  */
 enum MIDI_E : uint32_t                       // enumeration of MIDI device indexes
     {
-    SER0 = 0,       // Seiral #1
-    SER1,           // Serail #2
+    SER0 = 0,       // Serial #1
+    SER1,           // Serial #2
     USB0,           // H4MIDI USB port enumeration
     USB1,
     USB2,
@@ -138,11 +140,11 @@ public:
     String& DebugDump (const uint8_t* data, unsigned size, bool ascii = false);
 
     /**
-     * @brief I/O pin assignments for the 2 serial port options.
-     * @param [in] Index for port number (0 or 1 only).
-     * @param [in] transimit GPIO pin.
-     * @param [in] Receive GPIO pin.
-     * @param [in] Baud rate if not the MIDI default.
+     * @brief Start one of the 2 serial ports on the given pins.
+     * @param [in] which Port number, 0 for SER0 or 1 for SER1.
+     * @param [in] rxpin Receive GPIO pin.
+     * @param [in] txpin Transmit GPIO pin.
+     * @param [in] baud Baud rate if not the MIDI default.
      */
     void BeginSerial (int which, int8_t rxpin, int8_t txpin, unsigned long baud = 31250);
 

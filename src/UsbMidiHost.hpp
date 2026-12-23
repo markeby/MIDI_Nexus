@@ -3,14 +3,16 @@
 // Descrption: MIDI USB interfaces
 // Creator:    markeby
 // Date:       12/07/2026
-//########################################################################pragma once
+//#######################################################################
+#pragma once
+
 #include <Arduino.h>
 #include <usb/usb_host.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/stream_buffer.h>
 #include <freertos/semphr.h>
 
-extern "C" void USBHostBoardInit (void);   // weak and empty in the core
+extern "C" void USBHostBoardInit (void) __attribute__((weak));   // supplied by newer ESP32 cores, absent from older ones
 
 using EventCb = void (*)(uint8_t slot, bool connect, void* context);
 
@@ -28,7 +30,8 @@ public:
         _TxMutex = xSemaphoreCreateMutex  ();
         _TxDone  = xSemaphoreCreateBinary ();
 
-        USBHostBoardInit ();
+        if ( USBHostBoardInit != nullptr )
+            USBHostBoardInit ();
 
         usb_host_config_t cfg = {};
         cfg.skip_phy_setup    = false;
