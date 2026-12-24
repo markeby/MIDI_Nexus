@@ -87,6 +87,8 @@ public:
     //#######################################################################
     int available () override       // ---- Stream interface (raw MIDI bytes) ----
         {
+        if ( _Rx == nullptr )           // Begin () has not been called
+            return (0);
         return ((int)xStreamBufferBytesAvailable (_Rx) + (_Peek >= 0 ? 1 : 0));
         }
 
@@ -97,6 +99,8 @@ public:
             { int v = _Peek;
             _Peek = -1; return v;
             }
+    if ( _Rx == nullptr )               // Begin () has not been called
+        return (-1);
     uint8_t b;
     return (xStreamBufferReceive (_Rx, &b, 1, 0) == 1 ? b : -1);
     }
@@ -104,7 +108,7 @@ public:
     //#######################################################################
     int peek () override
         {
-        if ( _Peek < 0 )
+        if ( _Peek < 0 && _Rx != nullptr )
             {
             uint8_t b;
             if ( xStreamBufferReceive (_Rx, &b, 1, 0) == 1 )

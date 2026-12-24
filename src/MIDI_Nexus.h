@@ -123,7 +123,7 @@ private:
     static void usbEventCB (uint8_t slot, bool connected, void* context);
 
 public:
-            MIDI_NEXUS_C (int buffer_size = 2048);
+            MIDI_NEXUS_C ();
     /**
      * @brief Creates a String class that is a hexiddecimal dump of
      *        MIDI data.
@@ -136,6 +136,15 @@ public:
      *         overritten on next call.
      */
     String& DebugDump (const uint8_t* data, unsigned size, bool ascii = false);
+
+    /**
+     * @brief Start the USB host.  Call this from setup () to use the
+     *        USB ports.  USB is left alone when it is not called, so a
+     *        sketch can run its own UsbMidiHost instead.
+     * @param [in] buffer_size Size of the USB receive buffer in bytes.
+     * @return True if the USB host could not be started.
+     */
+    bool BeginUSB (size_t buffer_size = 4096);
 
     /**
      * @brief Start one of the 2 serial ports on the given pins.
@@ -201,6 +210,7 @@ public:
 /**
  * @brief Global MIDI nexus instance.
  *
- * @details Initialized at static startup; call SetReadIndexUSB to be sure the correct USB port is looked at for input.
+ * @details No hardware is started until BeginUSB or BeginSerial is called from setup ().
+ *          Call SetReadIndexUSB to be sure the correct USB port is looked at for input.
  */
 extern MIDI_NEXUS_C    MidiNexus;

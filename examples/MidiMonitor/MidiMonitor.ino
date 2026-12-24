@@ -24,6 +24,9 @@ void setup ()
 
     for ( int port = MIDI_E::SER0;  port < MIDI_E::LAST;  port++ )
         MidiNexus.AssignParser ((MIDI_E)port, ShowMessage, (void*)PortNames[port]);
+
+    if ( MidiNexus.BeginUSB () )
+        Serial.println ("USB host did not start");
     }
 
 //#######################################################################

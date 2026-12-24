@@ -39,6 +39,7 @@ void setup ()
     {
     Serial.begin (115200);
     MidiNexus.AssignParser (MIDI_E::USB0, OnMidi, nullptr);
+    MidiNexus.BeginUSB ();
     }
 
 void loop ()
@@ -57,9 +58,10 @@ The library creates the `MidiNexus` object for you. The buffer passed to your ca
 | `SER1` | `Serial2`, started with `BeginSerial (1, rx, tx)` |
 | `USB0` to `USB7` | Ports 1 to 8 of the attached USB MIDI device |
 
-The USB side starts by itself. A serial port stays off until you call `BeginSerial ()` for it in `setup ()`, for example:
+Nothing starts by itself. In `setup ()`, call `BeginUSB ()` to use the USB ports, and `BeginSerial ()` for each serial port you want:
 
 ```cpp
+MidiNexus.BeginUSB ();                  // USB0 to USB7
 MidiNexus.BeginSerial (0, 18, 17);      // SER0 on RX 18, TX 17
 ```
 
@@ -67,6 +69,7 @@ MidiNexus.BeginSerial (0, 18, 17);      // SER0 on RX 18, TX 17
 
 | Function | Purpose |
 |---|---|
+| `BeginUSB (buffer_size)` | Start the USB host. `buffer_size` is the receive buffer in bytes; it is optional and defaults to 4096. |
 | `BeginSerial (which, rx, tx, baud)` | Start serial port 0 or 1 on these pins. `baud` is optional and defaults to 31250. |
 | `AssignParser (port, callback, context)` | Set the function that receives messages from a port. `context` is handed back to it. |
 | `AssignError (port, callback, context)` | Set the function that receives errors: 1 = unexpected data, 2 = misplaced end of SysEx, 4 = SysEx too long. `context` is not used. |
@@ -76,9 +79,36 @@ MidiNexus.BeginSerial (0, 18, 17);      // SER0 on RX 18, TX 17
 | `SetReadIndexUSB (port)` | Set the USB port assumed until the device identifies one. |
 | `DebugDump (buffer, count, ascii)` | Return the bytes as hexadecimal text. |
 
-`AssignParser`, `AssignError` and `Write` return **`true` on failure** and `false` on success.
+`BeginUSB`, `AssignParser`, `AssignError` and `Write` return **`true` on failure** and `false` on success.
+
+## Using the USB host on its own
+
+`UsbMidiHost.hpp` can be used without the rest of the library when you need direct access to the raw MIDI bytes, the attached device's details, or fixed slots for particular devices. Include it, create your own `UsbMidiHost` object, and don't call `MidiNexus.BeginUSB ()`, because only one USB host can run at a time.
+
+```cpp
+#include <UsbMidiHost.hpp>
+
+UsbMidiHost Usb;
+
+void setup ()
+    {
+    Serial.begin (115200);
+    Usb.Begin ();                       // returns true on success
+    }
+
+void loop ()
+    {
+    while ( Usb.available () )
+        Serial.printf ("%02X ", Usb.read ());
+    }
+```
+
+`Usb` is an Arduino `Stream`. Unlike the `MidiNexus` functions, its `Begin ()` returns `true` on **success**. See the [UsbHostOnly](examples/UsbHostOnly/UsbHostOnly.ino) example.
 
 ## Limitations
+
+These apply to `MidiNexus`:
+
 
 - Only the first USB MIDI device is supported. Input from a second device on a hub is ignored.
 - Running status is not decoded on the serial ports. Each message needs its own status byte.

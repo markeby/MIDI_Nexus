@@ -35,7 +35,7 @@ static inline const bool isChannelMessage (MIDI_TYPE_E in)
 
 //####################################################################################################
 //####################################################################################################
-     MIDI_NEXUS_C::MIDI_NEXUS_C (int buffer_size) : _LastReadUSB (2), _PendingMessageIndex (0), _PendingMessageExpectedLength (0)
+     MIDI_NEXUS_C::MIDI_NEXUS_C () : _LastReadUSB (2), _PendingMessageIndex (0), _PendingMessageExpectedLength (0)
     {
     _MidiDevices[MIDI_E::SER0].DevStream = &Serial1;        // int the 2 serial port devices
     _MidiDevices[MIDI_E::SER1].DevStream = &Serial2;
@@ -45,10 +45,14 @@ static inline const bool isChannelMessage (MIDI_TYPE_E in)
     _MidiDevices[MIDI_E::LAST].DevStream = &usbMidi;        // input from unsupported USB ports is read and discarded
     for ( MDEV& mdev : _MidiDevices )
         mdev.Buffer = new uint8_t[MAX_SYS_EX];              // allocate buffer space even for unused ports
+    }
 
+//####################################################################################################
+bool MIDI_NEXUS_C::BeginUSB (size_t buffer_size)
+    {
     usbMidi.OnEvent   (usbEventCB, (void*)this);            // Setup USB connect status routine
-    usbMidi.Begin     (buffer_size * 2);                    // Start USB subsystem
     usbMidi.TagCables (true);                               // Enable USB port tagging
+    return (!usbMidi.Begin (buffer_size));                  // Start USB subsystem
     }
 
 //#####################################################################

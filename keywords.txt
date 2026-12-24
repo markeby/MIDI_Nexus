@@ -6,6 +6,7 @@ MidiNexus	KEYWORD1
 AssignParser	KEYWORD2
 AssignError	KEYWORD2
 BeginSerial	KEYWORD2
+BeginUSB	KEYWORD2
 Process	KEYWORD2
 Write	KEYWORD2
 SetReadIndexUSB	KEYWORD2
