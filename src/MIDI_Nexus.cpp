@@ -3,16 +3,32 @@
 // Descrption: MIDI interfaces
 // Creator:    markeby
 // Date:       12/07/2026
+//
+// The message type helpers and Parse () are adapted from the Arduino MIDI
+// Library, Copyright (c) 2016 Francois Best, MIT License.
+// See THIRD-PARTY-NOTICES.txt.
 //#######################################################################
+/**
+ * @file MIDI_Nexus.cpp
+ * @brief Implementation of MIDI_NEXUS_C.
+ * @copyright MIT License.  See the LICENSE and THIRD-PARTY-NOTICES.txt files.
+ */
 #include <Arduino.h>
-#include <Debug.h>
 
 #include "UsbMidiHost.hpp"
 #include "MIDI_Nexus.h"
 
+/**
+ * @brief The USB host used by #MidiNexus.  Idle until MIDI_NEXUS_C::BeginUSB is called.
+ */
 static UsbMidiHost usbMidi;
 
 //####################################################################################################
+/**
+ * @brief Find the message type of a status byte.
+ * @param [in] stat Status byte.
+ * @return The type without its channel number, or #InvalidType for data bytes and undefined codes.
+ */
 static inline const MIDI_TYPE_E getTypeFromStatusByte (uint8_t stat)
     {
     if ( (stat  < 0x80) || (stat == (uint8_t)MIDI_TYPE_E::UndefinedF4) || (stat == MIDI_TYPE_E::UndefinedFD) )
@@ -23,6 +39,11 @@ static inline const MIDI_TYPE_E getTypeFromStatusByte (uint8_t stat)
     }
 
 //####################################################################################################
+/**
+ * @brief Check whether a message type carries a channel number.
+ * @param [in] in Message type.
+ * @return True for channel messages.
+ */
 static inline const bool isChannelMessage (MIDI_TYPE_E in)
     {
     return ((in == NoteOff) || (in == NoteOn) || (in == ControlChange) || (in == AfterTouchPoly) ||
@@ -32,20 +53,24 @@ static inline const bool isChannelMessage (MIDI_TYPE_E in)
 
 //####################################################################################################
 //####################################################################################################
-     MIDI_NEXUS_C::MIDI_NEXUS_C (int buffer_size) : _LastReadUSB (2), _PendingMessageIndex (0), _PendingMessageExpectedLength (0)
+     MIDI_NEXUS_C::MIDI_NEXUS_C () : _LastReadUSB (2), _PendingMessageIndex (0), _PendingMessageExpectedLength (0)
     {
-    _MidiDevices[MIDI_E::SER0].DevStream = &Serial1;    // int the 2 serial port devices
+    _MidiDevices[MIDI_E::SER0].DevStream = &Serial1;        // int the 2 serial port devices
     _MidiDevices[MIDI_E::SER1].DevStream = &Serial2;
-    for ( int z = 0;  z < MAX_USB_MIDI;  ++z )          // structure init for each USB possible devices
-        {
-        MDEV& mdev = _MidiDevices[z + 2];
-        mdev.DevStream = &usbMidi;                      // update all entries with pointer to single USB interface
-        mdev.Buffer = new uint8_t(buffer_size);         // allocate buffer space even for unused ports
-        }
+    for ( int z = MIDI_E::USB0;  z < MIDI_E::LAST;  ++z )   // structure init for each USB possible devices
+        _MidiDevices[z].DevStream = &usbMidi;               // update all entries with pointer to single USB interface
 
+    _MidiDevices[MIDI_E::LAST].DevStream = &usbMidi;        // input from unsupported USB ports is read and discarded
+    for ( MDEV& mdev : _MidiDevices )
+        mdev.Buffer = new uint8_t[MAX_SYS_EX];              // allocate buffer space even for unused ports
+    }
+
+//####################################################################################################
+bool MIDI_NEXUS_C::BeginUSB ()
+    {
     usbMidi.OnEvent   (usbEventCB, (void*)this);            // Setup USB connect status routine
-    usbMidi.Begin     (buffer_size * 2);                    // Start USB subsystem
     usbMidi.TagCables (true);                               // Enable USB port tagging
+    return (!usbMidi.Begin (4096));                         // Start USB subsystem
     }
 
 //#####################################################################
@@ -155,7 +180,8 @@ void MIDI_NEXUS_C::Parse (MDEV& mdev)
             case MIDI_TYPE_E::ActiveSensing:
             case MIDI_TYPE_E::SystemReset:
             case MIDI_TYPE_E::TuneRequest:
-                mdev.Callback (mdev.Buffer, 1, mdev.Context);    // Handle the message type directly here.
+                if ( mdev.Callback != nullptr )
+                    mdev.Callback (mdev.Buffer, 1, mdev.Context);    // Handle the message type directly here.
                 ResetInput ();
                 return;
                 break;
@@ -252,12 +278,12 @@ void MIDI_NEXUS_C::Parse (MDEV& mdev)
 
                 case MIDI_TYPE_E::UsbSelect:
                     _LastReadUSB = extracted + USB0;      // offset by the 2 serial ports first
+                    if ( _LastReadUSB > LAST )
+                        _LastReadUSB = LAST;              // not one of our ports so discard
                     break;
                 default:
-                    if ( mdev.ErrorCallback != nullptr )
-                        {
-                        }
-                    mdev.Callback (mdev.Buffer, ++_PendingMessageIndex, mdev.Context);
+                    if ( mdev.Callback != nullptr )
+                        mdev.Callback (mdev.Buffer, _PendingMessageIndex + 1, mdev.Context);
                     break;
                 }
             ResetInput ();
@@ -276,12 +302,19 @@ bool MIDI_NEXUS_C::Write (MIDI_E cable, const uint8_t *buf, size_t n)
         case USB1:
         case USB2:
         case USB3:
+        case USB4:
+        case USB5:
+        case USB6:
+        case USB7:
             usbMidi.WriteSelectCable (cable - USB0);
             if ( usbMidi.write (buf,  n) == n )
                 return (false);
             break;
         case SER0:
         case SER1:
+            if ( _MidiDevices[cable].DevStream->write (buf, n) == n )
+                return (false);
+            break;
         default:
             break;
         }
