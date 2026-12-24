@@ -69,7 +69,7 @@ MidiNexus.BeginSerial (0, 18, 17);      // SER0 on RX 18, TX 17
 
 | Function | Purpose |
 |---|---|
-| `BeginUSB (buffer_size)` | Start the USB host. `buffer_size` is the receive buffer in bytes; it is optional and defaults to 4096. |
+| `BeginUSB ()` | Start the USB host. |
 | `BeginSerial (which, rx, tx, baud)` | Start serial port 0 or 1 on these pins. `baud` is optional and defaults to 31250. |
 | `AssignParser (port, callback, context)` | Set the function that receives messages from a port. `context` is handed back to it. |
 | `AssignError (port, callback, context)` | Set the function that receives errors: 1 = unexpected data, 2 = misplaced end of SysEx, 4 = SysEx too long. `context` is not used. |

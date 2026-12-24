@@ -66,11 +66,11 @@ static inline const bool isChannelMessage (MIDI_TYPE_E in)
     }
 
 //####################################################################################################
-bool MIDI_NEXUS_C::BeginUSB (size_t buffer_size)
+bool MIDI_NEXUS_C::BeginUSB ()
     {
     usbMidi.OnEvent   (usbEventCB, (void*)this);            // Setup USB connect status routine
     usbMidi.TagCables (true);                               // Enable USB port tagging
-    return (!usbMidi.Begin (buffer_size));                  // Start USB subsystem
+    return (!usbMidi.Begin (4096));                         // Start USB subsystem
     }
 
 //#####################################################################

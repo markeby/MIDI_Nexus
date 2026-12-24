@@ -172,11 +172,10 @@ public:
      *        USB ports.  USB is left alone when it is not called, so a
      *        sketch can run its own UsbMidiHost instead.
      *        Assign the callbacks first so that nothing is missed.
-     * @param [in] buffer_size Size of the USB receive buffer in bytes.
      * @return True if the USB host could not be started, for example because
      *         another UsbMidiHost is already running.
      */
-    bool BeginUSB (size_t buffer_size = 4096);
+    bool BeginUSB ();
 
     /**
      * @brief Start one of the 2 serial ports on the given pins.
