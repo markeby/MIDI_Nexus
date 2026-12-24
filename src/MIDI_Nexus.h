@@ -14,8 +14,6 @@
 
 #include <Arduino.h>
 
-#define MAX_USB_MIDI    8                   // Maximum number of USB devices
-#define MAX_MIDI_DEVS   (MAX_USB_MIDI + 2)  // Maximum number of MIDI devices total
 #define MAX_SYS_EX      256                 // Maximum size for SysEx message
 
 /**
@@ -95,19 +93,19 @@ private:
     */
     struct MDEV
         {
-        Stream*     DevStream = nullptr;            ///< Pointer supplied assigned for the backend streaming device
-        MidiCb      Callback = nullptr;             ///< Function pointer for user callback on read MIDI for parsing
-        ErrCb       ErrorCallback = nullptr;        ///< Pointer for user callback function. No callback when not set.
-        void*       Context = nullptr;              ///< Optionall pointer for user supplied class or structure context
-        uint8_t*    Buffer = nullptr;               ///< Data buffer for read data.  Each input MIDI command overrites buffer
+        Stream*     DevStream = nullptr;                ///< Pointer supplied assigned for the backend streaming device
+        MidiCb      Callback = nullptr;                 ///< Function pointer for user callback on read MIDI for parsing
+        ErrCb       ErrorCallback = nullptr;            ///< Pointer for user callback function. No callback when not set.
+        void*       Context = nullptr;                  ///< Optionall pointer for user supplied class or structure context
+        uint8_t*    Buffer = nullptr;                   ///< Data buffer for read data.  Each input MIDI command overrites buffer
         };
 
-    bool            _ConnectedUSB = false;          ///< Flag for USB device online.
-    uint32_t        _LastReadUSB;                   ///< index of the last USB read device.
-    unsigned        _PendingMessageIndex;           ///< Internal position of data placement.
-    unsigned        _PendingMessageExpectedLength;  ///< Expected number of bytes for data placement.
-    MDEV            _MidiDevices[MAX_MIDI_DEVS + 1]; ///< Device data table.  The extra last entry discards input from unsupported USB ports
-    int8_t          _LastError;                     ///< error code of last operation
+    bool            _ConnectedUSB = false;              ///< Flag for USB device online.
+    uint32_t        _LastReadUSB;                       ///< index of the last USB read device.
+    unsigned        _PendingMessageIndex;               ///< Internal position of data placement.
+    unsigned        _PendingMessageExpectedLength;      ///< Expected number of bytes for data placement.
+    MDEV            _MidiDevices[MIDI_E::LAST];         ///< Device data table.  The extra last entry discards input from unsupported USB ports
+    int8_t          _LastError;                         ///< error code of last operation
 
     /**
      * @brief Internal parser to determine storage size and placemtn

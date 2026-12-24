@@ -37,16 +37,14 @@ static inline const bool isChannelMessage (MIDI_TYPE_E in)
 //####################################################################################################
      MIDI_NEXUS_C::MIDI_NEXUS_C (int buffer_size) : _LastReadUSB (2), _PendingMessageIndex (0), _PendingMessageExpectedLength (0)
     {
-    _MidiDevices[MIDI_E::SER0].DevStream = &Serial1;    // int the 2 serial port devices
+    _MidiDevices[MIDI_E::SER0].DevStream = &Serial1;        // int the 2 serial port devices
     _MidiDevices[MIDI_E::SER1].DevStream = &Serial2;
-    for ( int z = 0;  z < MAX_USB_MIDI;  ++z )          // structure init for each USB possible devices
-        {
-        MDEV& mdev = _MidiDevices[z + 2];
-        mdev.DevStream = &usbMidi;                      // update all entries with pointer to single USB interface
-        }
-    _MidiDevices[MIDI_E::LAST].DevStream = &usbMidi;    // input from unsupported USB ports is read and discarded
+    for ( int z = MIDI_E::USB0;  z < MIDI_E::LAST;  ++z )   // structure init for each USB possible devices
+        _MidiDevices[z].DevStream = &usbMidi;               // update all entries with pointer to single USB interface
+
+    _MidiDevices[MIDI_E::LAST].DevStream = &usbMidi;        // input from unsupported USB ports is read and discarded
     for ( MDEV& mdev : _MidiDevices )
-        mdev.Buffer = new uint8_t[MAX_SYS_EX];          // allocate buffer space even for unused ports
+        mdev.Buffer = new uint8_t[MAX_SYS_EX];              // allocate buffer space even for unused ports
 
     usbMidi.OnEvent   (usbEventCB, (void*)this);            // Setup USB connect status routine
     usbMidi.Begin     (buffer_size * 2);                    // Start USB subsystem
