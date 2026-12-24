@@ -104,7 +104,7 @@ private:
     uint32_t        _LastReadUSB;                       ///< index of the last USB read device.
     unsigned        _PendingMessageIndex;               ///< Internal position of data placement.
     unsigned        _PendingMessageExpectedLength;      ///< Expected number of bytes for data placement.
-    MDEV            _MidiDevices[MIDI_E::LAST];         ///< Device data table.  The extra last entry discards input from unsupported USB ports
+    MDEV            _MidiDevices[MIDI_E::LAST + 1];     ///< Device data table.  The extra last entry discards input from unsupported USB ports
     int8_t          _LastError;                         ///< error code of last operation
 
     /**
