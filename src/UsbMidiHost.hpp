@@ -4,6 +4,14 @@
 // Creator:    markeby
 // Date:       12/07/2026
 //#######################################################################
+/**
+ * @file UsbMidiHost.hpp
+ * @brief USB host for class compliant MIDI devices, presented as an Arduino Stream.
+ * @details Can be used on its own, without MIDI_Nexus.h.
+ * @author Mark Ebersole (markeby)
+ * @date 2026-12-07
+ * @copyright MIT License.  See the LICENSE file.
+ */
 #pragma once
 
 #include <Arduino.h>
@@ -12,16 +20,48 @@
 #include <freertos/stream_buffer.h>
 #include <freertos/semphr.h>
 
-extern "C" void USBHostBoardInit (void) __attribute__((weak));   // supplied by newer ESP32 cores, absent from older ones
+/**
+ * @brief Board specific USB host setup, such as switching on the 5 V supply.
+ * @details Supplied by the ESP32 core.  Declared weak so that the library also
+ *          links with older cores that do not have it.
+ */
+extern "C" void USBHostBoardInit (void) __attribute__((weak));
 
+/**
+ * @brief Function called when a device is attached or removed.
+ * @param [in] slot Slot of the device.
+ * @param [in] connect True when attached, false when removed.
+ * @param [in] context Pointer that was given to UsbMidiHost::OnEvent.
+ */
 using EventCb = void (*)(uint8_t slot, bool connect, void* context);
 
+/**
+ * @class UsbMidiHost
+ * @brief Runs the ESP32 USB host and exchanges raw MIDI bytes with the attached devices.
+ * @details Two FreeRTOS tasks handle the USB traffic.  Bytes from all devices are
+ *          put in one receive buffer.  Turn on TagCables to tell the sources apart,
+ *          and use WriteSelectCable to choose where data is sent.  When no port has been
+ *          selected, data goes to port 0 of the first device found.
+ *
+ *          A port is identified by a tag byte: the device slot in the upper 4 bits
+ *          and the cable number in the lower 4 bits.
+ * @note Only one USB host can run at a time, so do not use this together with
+ *       MIDI_NEXUS_C::BeginUSB.
+ */
 class UsbMidiHost : public Stream
     {
 public:
+    /**
+     * @brief Largest number of devices that can be attached at once.
+     */
     static const int MAX_DEV = 8;
 
     //#######################################################################
+    /**
+     * @brief Start the USB host and its tasks.
+     * @param [in] rxSize Size of the receive buffer in bytes.  Data that does not fit is lost.
+     * @return True if the host is running, false if it could not be started.
+     */
     bool Begin (size_t rxSize = 2048)
         {
         if ( _Started )
@@ -57,12 +97,22 @@ public:
         }
 
     //#######################################################################
-    void TagCables (bool on)    // Emit "F5 nn" in the RX stream whenever the source (device/cable) changes
+    /**
+     * @brief Choose whether received data is marked with its source.
+     * @details When on, the bytes F5 and a tag byte are put in the received data each time
+     *          the source changes.  Set this before calling Begin.
+     * @param [in] on True to mark the source.  The default is off.
+     */
+    void TagCables (bool on)
         {
         _Tag = on;
         }
 
     //#######################################################################
+    /**
+     * @brief Count the attached devices.
+     * @return Number of MIDI devices attached.
+     */
     int ConnectedCount () const
         {
         int n = 0;
@@ -73,19 +123,32 @@ public:
         }
 
     //#######################################################################
+    /**
+     * @brief Check for any attached device.
+     * @return True if at least one MIDI device is attached.
+     */
     bool Connected () const
         {
         return (ConnectedCount () > 0);
         }
 
     //#######################################################################
+    /**
+     * @brief Check one slot for an attached device.
+     * @param [in] slot Slot to check, 0 to #MAX_DEV - 1.
+     * @return True if a device is attached there.
+     */
     bool IsConnected (uint8_t slot) const
         {
         return (slot < MAX_DEV && _Devs[slot].Active);
         }
 
     //#######################################################################
-    int available () override       // ---- Stream interface (raw MIDI bytes) ----
+    /**
+     * @brief Get the amount of received data.
+     * @return Number of bytes that can be read, 0 before Begin is called.
+     */
+    int available () override
         {
         if ( _Rx == nullptr )           // Begin () has not been called
             return (0);
@@ -93,6 +156,10 @@ public:
         }
 
     //#######################################################################
+    /**
+     * @brief Read one received byte.
+     * @return The byte, or -1 if there is none.
+     */
     int read () override
         {
         if ( _Peek >= 0 )
@@ -106,6 +173,10 @@ public:
     }
 
     //#######################################################################
+    /**
+     * @brief Look at the next received byte without removing it.
+     * @return The byte, or -1 if there is none.
+     */
     int peek () override
         {
         if ( _Peek < 0 && _Rx != nullptr )
@@ -118,16 +189,33 @@ public:
         }
 
     //#######################################################################
+    /**
+     * @brief Does nothing.  write sends its data before it returns.
+     */
     void flush() override
         {}
 
     //#######################################################################
+    /**
+     * @brief Send one raw MIDI byte.
+     * @param [in] b Byte to send.
+     * @return 1, or 0 if no device is attached.
+     */
     size_t write (uint8_t b) override
         {
         return (write (&b, 1));
         }
 
     //#######################################################################
+    /**
+     * @brief Send raw MIDI bytes to the selected port.
+     * @details The bytes are converted to USB MIDI packets.  An incomplete message is kept and
+     *          finished by the next call.  Waits up to 100 ms for each packet to be sent.
+     * @param [in] buf Bytes to send.  F5 followed by a tag byte selects the port.
+     * @param [in] n Number of bytes.
+     * @return n, or 0 if no device is attached.  It does not show whether the device
+     *         accepted the data.
+     */
     size_t write (const uint8_t* buf, size_t n) override
         {
         if ( !Connected() )
@@ -142,6 +230,12 @@ public:
         }
 
     //#######################################################################
+    /**
+     * @brief Select the port that write sends to.
+     * @param [in] slot Tag byte of the port: device slot in the upper 4 bits, up to 7, and cable
+     *             in the lower 4 bits.  For the device in slot 0 this is just the cable number.
+     * @return True on failure, when no device is attached.
+     */
     bool WriteSelectCable (uint8_t slot)
         {
         uint8_t buf[2] = { 0xF5, 0 };
@@ -153,18 +247,29 @@ public:
         }
 
     //#######################################################################
+    /**
+     * @struct INFO_S
+     * @brief Description of an attached device, filled in by GetInfo.
+     */
     struct INFO_S
         {
-        uint8_t       Slot;
-        uint8_t       Port;
-        uint16_t      Vid;
-        uint16_t      Pid;
-        const char*   Mfr;
-        const char*   Name;
-        const char*   Serial;
+        uint8_t       Slot;                             ///< Slot of the device
+        uint8_t       Port;                             ///< Hub port, 0 when attached directly
+        uint16_t      Vid;                              ///< USB vendor ID
+        uint16_t      Pid;                              ///< USB product ID
+        const char*   Mfr;                              ///< Manufacturer name
+        const char*   Name;                             ///< Product name
+        const char*   Serial;                           ///< Serial number
         };
 
     //#######################################################################
+    /**
+     * @brief Get the description of an attached device.
+     * @param [in] slot Slot of the device.
+     * @param [out] out Receives the description.  Its text pointers are only valid while
+     *              the device stays attached.
+     * @return True if a device is attached in that slot, otherwise out is not changed.
+     */
     bool GetInfo (uint8_t slot, INFO_S &out) const
         {
         if ( slot >= MAX_DEV || !_Devs[slot].Active )
@@ -175,7 +280,14 @@ public:
         }
 
     //#######################################################################
-    // Always give this device (VID/PID, optionally a specific hub port) the same slot
+    /**
+     * @brief Reserve a slot for one kind of device, so that it always gets the same slot.
+     * @details Call this before the device is attached.
+     * @param [in] slot Slot to reserve.
+     * @param [in] Vid USB vendor ID.
+     * @param [in] Pid USB product ID.
+     * @param [in] port Hub port the device must be on, or 0xFF for any.
+     */
     void PinSlot (uint8_t slot, uint16_t Vid, uint16_t Pid, uint8_t port = 0xFF)
         {
         if ( slot < MAX_DEV )
@@ -183,7 +295,13 @@ public:
         }
 
     //#######################################################################
-    // Called from the USB client task when a device appears or disappears; keep it short
+    /**
+     * @brief Set the function to call when a device is attached or removed.
+     * @details It is called from the USB client task, so keep it short.  Set it before
+     *          calling Begin.
+     * @param [in] cb Function to call, or nullptr for none.
+     * @param [in] context Pointer handed back to the function.
+     */
     void OnEvent (EventCb cb, void* context)
         {
         _EventCallback = cb;
@@ -193,66 +311,81 @@ public:
 private:
 
     //#######################################################################
+    /**
+     * @struct DEV_S
+     * @brief State of one device slot.
+     */
     struct DEV_S
         {
-        UsbMidiHost*        pUsbMidiHost = nullptr;
-        usb_device_handle_t hUsbMidiHost = nullptr;
-        usb_transfer_t*     inX          = nullptr, *outX = nullptr;
-        uint8_t             slot         = 0;
-        uint8_t             ifn          = 0xFF;
-        uint8_t             alt          = 0;
-        uint8_t             inEp         = 0;
-        uint8_t             outEp        = 0;
-        uint16_t            inMps        = 0;
-        uint16_t            outMps       = 0;
-        uint16_t            Vid          = 0;
-        uint16_t            Pid          = 0;
-        uint8_t             Port         = 0;                       // 0 = directly on the S3, 1..n = hub port
-        char                Mfr[33]      = "";
-        char                Name[33]     = "";
-        char                Serial[33]   = "";
-        volatile bool       Active       = false;
-        volatile bool       Gone         = false;
-        volatile bool       InActive     = false;
-        volatile bool       OutBusy      = false;
+        UsbMidiHost*        pUsbMidiHost = nullptr;     ///< Host that owns this slot
+        usb_device_handle_t hUsbMidiHost = nullptr;     ///< Device handle, nullptr when the slot is free
+        usb_transfer_t*     inX          = nullptr,     ///< Transfer for receiving
+                            *outX        = nullptr;     ///< Transfer for sending
+        uint8_t             slot         = 0;           ///< Number of this slot
+        uint8_t             ifn          = 0xFF;        ///< MIDI interface number
+        uint8_t             alt          = 0;           ///< Alternate setting of the interface
+        uint8_t             inEp         = 0;           ///< Endpoint address for receiving
+        uint8_t             outEp        = 0;           ///< Endpoint address for sending, 0 if none
+        uint16_t            inMps        = 0;           ///< Largest receive packet in bytes
+        uint16_t            outMps       = 0;           ///< Largest send packet in bytes
+        uint16_t            Vid          = 0;           ///< USB vendor ID
+        uint16_t            Pid          = 0;           ///< USB product ID
+        uint8_t             Port         = 0;           ///< Hub port, 0 when attached directly
+        char                Mfr[33]      = "";          ///< Manufacturer name
+        char                Name[33]     = "";          ///< Product name
+        char                Serial[33]   = "";          ///< Serial number
+        volatile bool       Active       = false;       ///< Device is in use
+        volatile bool       Gone         = false;       ///< Device was removed and must be cleaned up
+        volatile bool       InActive     = false;       ///< A receive transfer is running
+        volatile bool       OutBusy      = false;       ///< A send transfer is running
         };
 
-    DEV_S                     _Devs[MAX_DEV];
-    StreamBufferHandle_t      _Rx      = nullptr;
-    SemaphoreHandle_t         _TxMutex = nullptr;
-    SemaphoreHandle_t         _TxDone  = nullptr;
-    usb_host_client_handle_t  _Client  = nullptr;
-    bool                      _Started = false;
-    bool                      _Tag     = false;
-    uint8_t                   _RxTag   = 0xFF;
-    int                       _Peek    = -1;
+    DEV_S                     _Devs[MAX_DEV];                   ///< Device slots
+    StreamBufferHandle_t      _Rx      = nullptr;               ///< Buffer of received bytes
+    SemaphoreHandle_t         _TxMutex = nullptr;               ///< Lets one task send at a time
+    SemaphoreHandle_t         _TxDone  = nullptr;               ///< Signals that a send transfer has finished
+    usb_host_client_handle_t  _Client  = nullptr;               ///< Handle of this USB host client
+    bool                      _Started = false;                 ///< Begin has succeeded
+    bool                      _Tag     = false;                 ///< Mark received data with its source
+    uint8_t                   _RxTag   = 0xFF;                  ///< Source of the last received data, 0xFF for none
+    int                       _Peek    = -1;                    ///< Byte read ahead by peek, -1 for none
 
     // encoder state (raw -> USB-MIDI packets)
-    uint8_t                   _TxTag   = 0xFF;                  // 0xFF = first connected device, cable 0
-    bool                      _SelTag  = false;
-    uint8_t                   _TxBuf[64];
-    size_t                    _TxLen  = 0;
-    uint8_t                   _St = 0;
-    uint8_t                   _Need = 0;
-    uint8_t                   _Have = 0;
-    uint8_t                   _Dat[2];
-    bool                      _Sx = false;
-    uint8_t                   _Sxb[3];
-    uint8_t                   _Sxn = 0;
+    uint8_t                   _TxTag   = 0xFF;                  ///< Port selected for sending, 0xFF for the first device
+    bool                      _SelTag  = false;                 ///< The next byte to send selects the port
+    uint8_t                   _TxBuf[64];                       ///< Packets waiting to be sent
+    size_t                    _TxLen  = 0;                      ///< Number of bytes in _TxBuf
+    uint8_t                   _St = 0;                          ///< Status byte of the message being sent, 0 for none
+    uint8_t                   _Need = 0;                        ///< Number of data bytes the message needs
+    uint8_t                   _Have = 0;                        ///< Number of data bytes collected so far
+    uint8_t                   _Dat[2];                          ///< Data bytes of the message
+    bool                      _Sx = false;                      ///< A SysEx message is being sent
+    uint8_t                   _Sxb[3];                          ///< SysEx bytes for the next packet
+    uint8_t                   _Sxn = 0;                         ///< Number of bytes in _Sxb
 
+    /**
+     * @struct PIN_S
+     * @brief Slot reservation made by PinSlot.
+     */
     struct PIN_S
         {
-        bool     Used = false;
-        uint16_t Vid  = 0;
-        uint16_t Pid  = 0;
-        uint8_t  Port = 0xFF;
+        bool     Used = false;                          ///< Slot is reserved
+        uint16_t Vid  = 0;                              ///< USB vendor ID
+        uint16_t Pid  = 0;                              ///< USB product ID
+        uint8_t  Port = 0xFF;                           ///< Hub port, 0xFF for any
         };
 
-    PIN_S   _Pins[MAX_DEV];
-    EventCb _EventCallback = nullptr;
-    void*   _EventContext = nullptr;
+    PIN_S   _Pins[MAX_DEV];                                     ///< Slot reservations
+    EventCb _EventCallback = nullptr;                           ///< User function for attached and removed devices
+    void*   _EventContext = nullptr;                            ///< User pointer handed to _EventCallback
 
     //#######################################################################
+    /**
+     * @brief Convert a USB string descriptor to text.
+     * @param [in] sd Descriptor, may be nullptr.
+     * @param [out] out Receives the text.  Characters outside ASCII become '?'.
+     * @param [in] n Size of out in bytes.
+     */
     static void toAscii (const usb_str_desc_t *sd, char *out, size_t n)
         {
         out[0] = 0;
@@ -268,6 +401,14 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Find a free slot for a new device.
+     * @param [in] Vid USB vendor ID.
+     * @param [in] Pid USB product ID.
+     * @param [in] port Hub port, 0 when attached directly.
+     * @return A slot reserved for this device if there is one, otherwise the first free slot
+     *         that is not reserved, or -1 if there is none.
+     */
     int pickSlot (uint16_t Vid, uint16_t Pid, uint8_t port)
         {
         for ( int z = 0;  z < MAX_DEV;  z++ )                  // pinned slot first
@@ -286,6 +427,11 @@ private:
 
     //#######################################################################
 #if CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK
+    /**
+     * @brief Accept every device, using its first configuration.
+     * @param [out] cfgValue Receives the configuration number.
+     * @return Always true.
+     */
     static bool enumFilter (const usb_device_desc_t *, uint8_t *cfgValue)
         {
         *cfgValue = 1;
@@ -296,6 +442,9 @@ private:
     //#######################################################################
     // ---- tasks / callbacks ----
     //#######################################################################
+    /**
+     * @brief Task that handles the events of the USB host library.
+     */
     static void libTask (void *)
         {
         for ( ;; )
@@ -309,6 +458,10 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Task that handles the device events and cleans up after removed devices.
+     * @param [in] a Pointer to the UsbMidiHost object.
+     */
     static void clientTask (void *a)
         {
         auto *s = (UsbMidiHost *)a;
@@ -324,6 +477,11 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Called by the USB host library for new and removed devices.
+     * @param [in] m Event message.
+     * @param [in] a Pointer to the UsbMidiHost object.
+     */
     static void clientCb (const usb_host_client_event_msg_t *m, void *a)
         {
         auto *s = (UsbMidiHost *)a;
@@ -340,6 +498,10 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Called when data has arrived from a device.  Decodes it and asks for more.
+     * @param [in] t Finished transfer.
+     */
     static void inCb (usb_transfer_t *t)
         {
         DEV_S *d = (DEV_S *)t->context;
@@ -360,6 +522,10 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Called when data has been sent to a device.
+     * @param [in] t Finished transfer.
+     */
     static void outCb (usb_transfer_t *t)
         {
         DEV_S *d = (DEV_S *)t->context;
@@ -369,6 +535,12 @@ private:
 
     //#######################################################################
     // ---- device handling ----
+    /**
+     * @brief Find the MIDI interface of a device and its endpoints.
+     * @param [in] cd Configuration descriptor of the device.
+     * @param [out] d Receives the interface and endpoint numbers.
+     * @return True if the device can send MIDI.
+     */
     bool findMidi (const usb_config_desc_t *cd, DEV_S &d)
         {
         const uint8_t *p = (const uint8_t *)cd;
@@ -421,6 +593,10 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Open a new device and start receiving from it if it is a MIDI device.
+     * @param [in] addr USB address of the device.
+     */
     void onNewDev (uint8_t addr)
         {
         usb_device_handle_t hUsbMidiHost = nullptr;
@@ -481,6 +657,10 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Release everything that belongs to a removed device and free its slot.
+     * @param [in,out] d Slot of the device.
+     */
     void teardown (DEV_S &d)
         {
         d.Active = false;
@@ -517,6 +697,11 @@ private:
 
     //#######################################################################
     // ---- USB-MIDI packet -> raw bytes (with optional F5 tag) ----
+    /**
+     * @brief Convert one USB MIDI packet to raw bytes and put them in the receive buffer.
+     * @param [in] d Device the packet came from.
+     * @param [in] pk Packet of 4 bytes.
+     */
     void decode (DEV_S &d, const uint8_t *pk)
         {
         static const int8_t len[16] = {-1,-1,2,3,3,1,2,3,3,3,3,3,2,2,3,1};
@@ -538,6 +723,11 @@ private:
 
     //#######################################################################
     // ---- raw bytes -> USB-MIDI packets ----
+    /**
+     * @brief Find the device that data is sent to.
+     * @return The selected device, or the first one attached if none was selected.  nullptr if
+     *         it is not attached.
+     */
     DEV_S *txDev ()
         {
         if ( _TxTag != 0xFF )
@@ -554,6 +744,13 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Add one USB MIDI packet to the transmit buffer, sending the buffer first if it is full.
+     * @param [in] cin Code index number, the USB MIDI packet type.
+     * @param [in] a First MIDI byte.
+     * @param [in] b Second MIDI byte, or 0.
+     * @param [in] c Third MIDI byte, or 0.
+     */
     void put (uint8_t cin, uint8_t a, uint8_t b, uint8_t c)
         {
         DEV_S *d = txDev();
@@ -568,6 +765,9 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Send the transmit buffer and wait up to 100 ms for it to finish.
+     */
     void sendPackets ()
         {
         DEV_S *d = txDev ();
@@ -583,6 +783,9 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Forget any incomplete message that was being sent.
+     */
     void resetEnc ()
         {
         _St = _Need = _Have = 0;
@@ -590,6 +793,10 @@ private:
         }
 
     //#######################################################################
+    /**
+     * @brief Take one raw MIDI byte and make a USB MIDI packet when enough bytes are there.
+     * @param [in] b Byte to send.
+     */
     void encode (uint8_t b)
         {
         if ( b >= 0xF8 )

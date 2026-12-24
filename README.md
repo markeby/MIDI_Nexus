@@ -115,6 +115,10 @@ These apply to `MidiNexus`:
 - A real-time byte, such as Clock, that arrives in the middle of another message corrupts that message.
 - All ports share one message parser, so partial messages arriving on two ports at once can be mixed together.
 
+## Documentation
+
+The source is fully commented for [Doxygen](https://www.doxygen.nl). To build the reference pages, run `doxygen` in the library folder and open `docs/html/index.html`.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

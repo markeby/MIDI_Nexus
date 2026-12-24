@@ -8,14 +8,27 @@
 // Library, Copyright (c) 2016 Francois Best, MIT License.
 // See THIRD-PARTY-NOTICES.txt.
 //#######################################################################
+/**
+ * @file MIDI_Nexus.cpp
+ * @brief Implementation of MIDI_NEXUS_C.
+ * @copyright MIT License.  See the LICENSE and THIRD-PARTY-NOTICES.txt files.
+ */
 #include <Arduino.h>
 
 #include "UsbMidiHost.hpp"
 #include "MIDI_Nexus.h"
 
+/**
+ * @brief The USB host used by #MidiNexus.  Idle until MIDI_NEXUS_C::BeginUSB is called.
+ */
 static UsbMidiHost usbMidi;
 
 //####################################################################################################
+/**
+ * @brief Find the message type of a status byte.
+ * @param [in] stat Status byte.
+ * @return The type without its channel number, or #InvalidType for data bytes and undefined codes.
+ */
 static inline const MIDI_TYPE_E getTypeFromStatusByte (uint8_t stat)
     {
     if ( (stat  < 0x80) || (stat == (uint8_t)MIDI_TYPE_E::UndefinedF4) || (stat == MIDI_TYPE_E::UndefinedFD) )
@@ -26,6 +39,11 @@ static inline const MIDI_TYPE_E getTypeFromStatusByte (uint8_t stat)
     }
 
 //####################################################################################################
+/**
+ * @brief Check whether a message type carries a channel number.
+ * @param [in] in Message type.
+ * @return True for channel messages.
+ */
 static inline const bool isChannelMessage (MIDI_TYPE_E in)
     {
     return ((in == NoteOff) || (in == NoteOn) || (in == ControlChange) || (in == AfterTouchPoly) ||

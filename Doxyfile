@@ -1,0 +1,33 @@
+# Doxygen settings for MIDI_Nexus
+# Run "doxygen" in this folder, then open docs/html/index.html
+
+PROJECT_NAME           = "MIDI_Nexus"
+PROJECT_BRIEF          = "Serial and USB host MIDI for the ESP32"
+OUTPUT_DIRECTORY       = docs
+INPUT                  = README.md src
+USE_MDFILE_AS_MAINPAGE = README.md
+RECURSIVE              = YES
+FILE_PATTERNS          = *.h *.hpp *.cpp *.md
+STRIP_FROM_PATH        = src
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+
+# Include everything, private members too
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+SORT_MEMBER_DOCS       = NO
+TYPEDEF_HIDES_STRUCT   = YES
+
+# Report anything that is not documented
+WARN_IF_UNDOCUMENTED   = YES
+WARN_NO_PARAMDOC       = YES
+
+# The library's own view of its conditional code
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = __attribute__(x)= \
+                         CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=1 \
+                         DEBUG_SYNTH=1
+
+SOURCE_BROWSER         = YES
+GENERATE_TREEVIEW      = YES
